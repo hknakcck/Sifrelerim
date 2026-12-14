@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Şifre Kasam</title>
+<meta name="claude:search" content="Şifre yöneticisi. Bankalar, kişisel e-posta hesapları ve hatırlatıcılar için şifreleri ana PIN ile şifreli saklar; listeden seçip görüntüler, kopyalar ve günceller. Kasa kilidi, parola kasası ve password manager olarak da bilinir.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#14202b;--mute:#5d6b78;--line:#d8dee4;--ac:#0f6b63;--acx:#fff;--bad:#b3412f;--sel:#e1efed;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f161c;--card:#18222b;--ink:#e8eef3;--mute:#8d9ba8;--line:#2b3946;--ac:#46b8ac;--acx:#06201d;--bad:#e8745f;--sel:#17332f}}
+:root[data-theme="dark"]{--bg:#0f161c;--card:#18222b;--ink:#e8eef3;--mute:#8d9ba8;--line:#2b3946;--ac:#46b8ac;--acx:#06201d;--bad:#e8745f;--sel:#17332f}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:26px;font-weight:800;margin:0}
+header{display:flex;justify-content:space-between;align-items:center;margin:8px 0 16px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.pri{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+.bad{color:var(--bad)}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);padding:4px;border-radius:12px;margin-bottom:14px}
+.tabs button{flex:1;border:0;background:none;padding:9px 4px;font-weight:600;color:var(--mute)}
+.tabs button.on{background:var(--ac);color:var(--acx)}
+.row{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;margin-bottom:8px;padding:14px 16px;border-radius:12px}
+.row small{color:var(--mute)}
+.row .ok{color:var(--ac);font-weight:600;font-size:14px}
+.add{width:100%;border-style:dashed;color:var(--mute);margin-top:4px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 5px;color:var(--mute)}
+input,textarea{width:100%;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.pw{display:flex;gap:6px}.pw input{flex:1}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet h2{margin:0;font-size:21px}
+.acts{display:flex;gap:8px;margin-top:20px}.acts .pri{flex:1}
+.err{color:var(--bad);min-height:20px;margin:8px 0 0;font-size:14px}
+.lock{text-align:center;padding-top:12vh}
+.lock p{color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:9}
+.ic{width:72px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:10.5px;line-height:1.1;letter-spacing:.2px;color:#fff;flex:none;margin-right:12px;padding:0 5px;overflow:hidden;word-break:break-word}.ic i{font-style:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.l{display:flex;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{padding:5px 11px;font-size:14px;border-radius:99px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+var KEY='sifre-kasam-v1',store=null;
+try{store=window.localStorage}catch(e){}
+var CATS={bank:{t:'Bankalar',u:'Müşteri no / TC kimlik / kullanıcı adı',add:'Banka ekle'},mail:{t:'Mail & sosyal',u:'E-posta / kullanıcı adı',add:'Hesap ekle'},rem:{t:'Hatırlatıcı',u:'Başlık / ilgili bilgi',add:'Hatırlatıcı ekle'}};
+var SEED={bank:['Garanti BBVA','Ziraat Bankası','Kuveyt Türk','İş Bankası','Akbank','Yapı Kredi','Halkbank','VakıfBank','QNB','DenizBank'],mail:['Gmail','Outlook / Hotmail','Yahoo Mail','iCloud Mail'],rem:[]};
+var S={data:null,key:null,salt:null,tab:'bank',open:null,show:false,del:false,err:''};
+var enc=new TextEncoder(),dec=new TextDecoder();
+function b64(a){return btoa(String.fromCharCode.apply(null,new Uint8Array(a)))}
+function unb64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function rd(){try{return store&&store.getItem(KEY)}catch(e){return null}}
+async function derive(pin,salt){var k=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:200000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function save(){var iv=crypto.getRandomValues(new Uint8Array(12));var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},S.key,enc.encode(JSON.stringify(S.data)));try{store.setItem(KEY,JSON.stringify({s:b64(S.salt),i:b64(iv),d:b64(ct)}))}catch(e){toast('Kayıt başarısız: tarayıcı depolaması kapalı')}}
+function seed(){var d={};var id=0;for(var c in SEED){d[c]=SEED[c].map(function(n){return{id:c+(id++),n:n,u:'',p:'',m:''}})}return d}
+function toast(t){var e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},1800)}
+function lockScreen(){
+  var has=!!rd();
+  document.getElementById('app').innerHTML='<div class="lock"><h1>Şifre Kasam</h1><p>'+(has?'Kasayı açmak için ana PIN’inizi girin.':'İlk kez kullanıyorsunuz. Kasayı koruyacak bir ana PIN belirleyin; bu PIN’i unutmayın, kurtarılamaz.')+'</p><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Ana PIN (en az 4 hane)" style="text-align:center;margin-top:8px">'+(has?'':'<input id="pin2" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN’i tekrar girin" style="text-align:center;margin-top:8px">')+'<div class="err" id="err">'+esc(S.err)+'</div><button class="pri" style="width:100%;margin-top:10px" id="go">'+(has?'Kasayı aç':'Kasayı oluştur')+'</button>'+(store?'':'<p class="note">Bu tarayıcıda kalıcı depolama kapalı; kayıtlar sadece bu oturumda tutulur.</p>')+'</div>';
+  var go=document.getElementById('go');
+  function run(){go.onclick=null;unlock(has).then(function(){},function(){})}
+  go.onclick=run;
+  document.getElementById('pin').onkeydown=function(e){if(e.key==='Enter')run()};
+}
+async function unlock(has){
+  var pin=document.getElementById('pin').value;
+  if(pin.length<4){S.err='PIN en az 4 karakter olmalı.';return lockScreen()}
+  if(has){
+    try{var o=JSON.parse(rd());var salt=unb64(o.s);var key=await derive(pin,salt);var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.i)},key,unb64(o.d));S.data=JSON.parse(dec.decode(pt));S.key=key;S.salt=salt}
+    catch(e){S.err='PIN yanlış.';return lockScreen()}
+  }else{
+    if(pin!==document.getElementById('pin2').value){S.err='İki PIN aynı değil.';return lockScreen()}
+    S.salt=crypto.getRandomValues(new Uint8Array(16));S.key=await derive(pin,S.salt);S.data=seed();await save();
+  }
+  S.err='';S.open=null;main();
+}
+function lockNow(){S.data=null;S.key=null;S.open=null;S.show=false;S.del=false;lockScreen()}
+var BR=[['instagram','linear-gradient(45deg,#f09433,#dc2743,#bc1888)'],['^x$|^x |twitter','#000000'],['youtube','#ff0000'],['facebook','#1877f2'],['tiktok','#111111'],['whatsapp','#25d366'],['linkedin','#0a66c2'],['snapchat','#fffc00'],['twitch','#9146ff'],['spotify','#1db954'],['netflix','#e50914'],['discord','#5865f2'],['pinterest','#e60023'],['reddit','#ff4500'],['github','#24292f'],['telegram','#229ed9'],['amazon','#ff9900'],['garanti','#00a651'],['ziraat','#e30613'],['kuveyt','#0a7d3e'],['iş b|is b','#1c3f94'],['akbank','#e1251b'],['yapı|yapi','#004b93'],['halk','#0a63b0'],['vakıf|vakif','#e6b800'],['qnb','#8a1f61'],['deniz','#0c5aa6'],['enpara','#7a2d8f'],['^ing','#ff6200'],['^teb','#00954a'],['gmail','#d93025'],['outlook|hotmail','#0a64ad'],['yahoo','#6001d2'],['icloud','#3b8ff3']];
+var EXTRA={bank:['Enpara','ING','TEB','Şekerbank','Albaraka Türk','Türkiye Finans','Fibabanka','Odeabank','Anadolubank','HSBC'],mail:['Instagram','X (Twitter)','YouTube','Facebook','TikTok','WhatsApp','LinkedIn','Snapchat','Netflix','Spotify','Discord','ProtonMail','Yandex Mail','Zoho Mail']};
+function icon(n){var l=n.toLowerCase(),c=null;for(var i=0;i<BR.length;i++){if(new RegExp(BR[i][0]).test(l)){c=BR[i][1];break}}
+if(!c){var h=0;for(var j=0;j<n.length;j++)h=(h*31+n.charCodeAt(j))%360;c='hsl('+h+',45%,38%)'}
+var t=n.trim(),fg=(['#e6b800','#fffc00','#ff9900'].indexOf(c)>=0)?'#1a1a1a':'#fff';
+return '<span class="ic" style="background:'+c+';color:'+fg+'"><i>'+esc(t)+'</i></span>'}
+function find(id){return S.data[S.tab].filter(function(x){return x.id===id})[0]}
+function main(){
+  var c=CATS[S.tab],h='<header><h1>Şifre Kasam</h1><button data-a="lock">Kilitle</button></header><div class="tabs">';
+  for(var k in CATS)h+='<button data-a="tab" data-v="'+k+'" class="'+(k===S.tab?'on':'')+'">'+CATS[k].t+'</button>';
+  h+='</div>';
+  var items=S.data[S.tab];
+  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="note" style="margin:0">'+items.length+' kayıt</span><button data-a="edit">'+(S.edit?'Bitti':'Listeyi düzenle')+'</button></div>';
+  if(!items.length)h+='<p class="note">Henüz kayıt yok. Aşağıdan ekleyin.</p>';
+  items.forEach(function(x){
+    if(S.edit){h+='<div class="row" style="background:var(--card);border:1px solid var(--line)"><span class="l">'+icon(x.n)+esc(x.n)+'</span><button class="bad" data-a="rm" data-v="'+x.id+'">'+(S.rm===x.id?'Emin misin? Kaldır':'Kaldır')+'</button></div>';return}
+    h+='<button class="row" data-a="open" data-v="'+x.id+'"><span class="l">'+icon(x.n)+'<span>'+esc(x.n)+'<br><small>'+(x.u?esc(x.u):'Bilgi girilmedi')+'</small></span></span><span class="'+(x.p?'ok':'')+'">'+(x.p?'Kayıtlı':(S.tab==='rem'?'':'<small>Şifre ekle</small>'))+'</span></button>'});
+  h+='<button class="add" data-a="new">+ '+c.add+'</button><p class="note">Şifreler bu cihazda ana PIN ile şifrelenerek saklanır. Başka cihazda görünmez.</p>';
+  if(S.open){
+    var x=S.open==='new'?(S.nd||{n:'',u:'',p:'',m:''}):find(S.open);
+    h+='<div class="shade" data-a="close"><div class="sheet"><h2>'+(S.open==='new'?c.add:esc(x.n))+'</h2>';
+    h+='<label for="f-n">Ad</label><input id="f-n" value="'+esc(x.n)+'" placeholder="Örn. Garanti BBVA">';
+    if(S.open==='new'&&EXTRA[S.tab]){var have=items.map(function(i){return i.n});var cs=EXTRA[S.tab].filter(function(n){return have.indexOf(n)<0});if(cs.length){h+='<div class="chips">';cs.forEach(function(n){h+='<button class="chip" data-a="chip" data-v="'+esc(n)+'">'+esc(n)+'</button>'});h+='</div>'}}
+    h+='<label for="f-u">'+c.u+'</label><input id="f-u" value="'+esc(x.u)+'" autocomplete="off">';
+    h+='<label for="f-p">Şifre</label><div class="pw"><input id="f-p" type="'+(S.show?'text':'password')+'" value="'+esc(x.p)+'" autocomplete="off" placeholder="Şifrenizi yazın"><button data-a="show">'+(S.show?'Gizle':'Göster')+'</button><button data-a="copy">Kopyala</button></div>';
+    h+='<label for="f-m">Not</label><textarea id="f-m" rows="2" placeholder="Örn. SMS onayı gerekir">'+esc(x.m)+'</textarea>';
+    h+='<div class="err">'+esc(S.err)+'</div><div class="acts"><button class="pri" data-a="save">Kaydet</button>'+(S.open!=='new'?'<button class="bad" data-a="del">'+(S.del?'Emin misin? Sil':'Sil')+'</button>':'')+'<button data-a="close">Kapat</button></div></div></div>';
+  }
+  document.getElementById('app').innerHTML=h;
+}
+document.getElementById('app').addEventListener('click',function(e){
+  var t=e.target.closest('[data-a]');if(!t||!S.data)return;
+  var a=t.getAttribute('data-a'),v=t.getAttribute('data-v');
+  if(a==='lock')return lockNow();
+  if(a==='tab'){S.tab=v;S.open=null;S.rm=null}
+  else if(a==='edit'){S.edit=!S.edit;S.rm=null}
+  else if(a==='rm'){if(S.rm!==v){S.rm=v}else{S.data[S.tab]=S.data[S.tab].filter(function(x){return x.id!==v});S.rm=null;save().then(function(){toast('Kaldırıldı')})}}
+  else if(a==='chip'){keep();S.nd=S.nd||{n:'',u:'',p:'',m:''};S.nd.n=v}
+  else if(a==='open'){S.open=v;S.show=false;S.del=false;S.err=''}
+  else if(a==='new'){S.open='new';S.nd=null;S.show=false;S.del=false;S.err=''}
+  else if(a==='close'){if(e.target!==t&&t.classList.contains('shade'))return;S.open=null}
+  else if(a==='show'){keep();S.show=!S.show}
+  else if(a==='copy'){var p=document.getElementById('f-p').value;try{navigator.clipboard.writeText(p).then(function(){toast('Şifre kopyalandı')},function(){toast('Kopyalanamadı')})}catch(er){toast('Kopyalanamadı')}return}
+  else if(a==='save'){
+    var n=document.getElementById('f-n').value.trim();
+    if(!n){S.err='Bir ad girin.';keep();return main()}
+    var r={n:n,u:document.getElementById('f-u').value.trim(),p:document.getElementById('f-p').value,m:document.getElementById('f-m').value};
+    if(S.open==='new'){r.id=S.tab+Date.now();S.data[S.tab].push(r)}else{Object.assign(find(S.open),r)}
+    S.open=null;S.nd=null;S.err='';save().then(function(){toast('Kaydedildi')});
+  }
+  else if(a==='del'){
+    if(!S.del){keep();S.del=true}
+    else{S.data[S.tab]=S.data[S.tab].filter(function(x){return x.id!==S.open});S.open=null;S.del=false;save().then(function(){toast('Silindi')})}
+  }
+  main();
+});
+var draft=null;
+function keep(){var g=function(i){var el=document.getElementById(i);return el?el.value:''};if(S.open&&S.open!=='new'){var x=find(S.open);x.n=g('f-n')||x.n;x.u=g('f-u');x.p=g('f-p');x.m=g('f-m')}else if(S.open==='new'){S.nd={n:g('f-n'),u:g('f-u'),p:g('f-p'),m:g('f-m')}}}
+lockScreen();
+</script>
+</body>
+</html>
